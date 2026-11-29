@@ -2,6 +2,7 @@ package com.clmb.auth.config;
 
 import com.clmb.auth.account.UserRepo;
 import com.clmb.auth.authentication.LoginPrincipal;
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -30,8 +31,31 @@ import java.util.Map;
 @Configuration
 public class WebSecurityConfig {
     @Bean
-    PasswordEncoder passwordEncoder() {
-        return new DelegatingPasswordEncoder("bcrypt", Map.of("bcrypt", new BCryptPasswordEncoder()));
+    PasswordEncoder passwordEncoder(MeterRegistry metrics,
+                                    @Value("${auth.metrics.logging.enabled}") boolean metricsEnabled) {
+        PasswordEncoder bcrypt = metricsEnabled ? timedBcrypt(metrics) : new BCryptPasswordEncoder();
+        return new DelegatingPasswordEncoder("bcrypt", Map.of("bcrypt", bcrypt));
+    }
+
+    private PasswordEncoder timedBcrypt(MeterRegistry metrics) {
+        var bcrypt = new BCryptPasswordEncoder();
+        var verification = metrics.timer("auth.bcrypt.verification");
+        return new PasswordEncoder() {
+            @Override
+            public String encode(CharSequence rawPassword) {
+                return bcrypt.encode(rawPassword);
+            }
+
+            @Override
+            public boolean matches(CharSequence rawPassword, String encodedPassword) {
+                return verification.record(() -> bcrypt.matches(rawPassword, encodedPassword));
+            }
+
+            @Override
+            public boolean upgradeEncoding(String encodedPassword) {
+                return bcrypt.upgradeEncoding(encodedPassword);
+            }
+        };
     }
 
     @Bean

@@ -14,8 +14,16 @@ spring:
 server:
   port: "${AUTH_PORT:8081}"
   tomcat:
+    mbeanregistry:
+      enabled: "${auth.metrics.logging.enabled}"
     threads:
       max: 250
+management:
+  server:
+    port: -1
 auth:
+  metrics:
+    logging:
+      enabled: "${AUTH_METRICS_LOGGING_ENABLED:false}"
   jwt:
     secret: "${AUTH_JWT_SECRET}"

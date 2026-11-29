@@ -34,3 +34,9 @@ Send request bodies as JSON. Login and refresh return a token pair and set `Cach
 | `400 Bad Request` | The JSON body is missing or malformed, or signup or login input is invalid. |
 | `401 Unauthorized` | Login credentials are incorrect, the account is disabled, or the refresh token is missing, invalid, expired, or already used. |
 | `409 Conflict` | The username or email is already in use. |
+
+## Benchmark metrics
+
+Set `AUTH_METRICS_LOGGING_ENABLED=true` on the Auth container to emit an `auth_metrics` JSON payload through the application logger every five seconds. It is off by default. The existing Auth CloudWatch log stream receives the messages. Actuator has no HTTP listener.
+
+Each payload includes Hikari connection counts and acquisition and checkout times, Tomcat worker counts, JVM GC pauses, request latency by HTTP method and MVC route, and BCrypt verification time. Counts for pools and threads are point-in-time readings. Timers report the count, total milliseconds, and mean milliseconds for the interval, with a null mean when there were no observations. Hikari acquisition timings cover successful checkouts. Filter the Auth log stream for `"event":"auth_metrics"` to find the snapshots.
