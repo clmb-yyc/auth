@@ -83,7 +83,7 @@ public class User {
         return disabledAt != null;
     }
 
-    public void recordLogin(Instant at) {
-        lastLoginAt = at;
+    public Instant getPasswordChangedAt() {
+        return passwordChangedAt;
     }
 }

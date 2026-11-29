@@ -1,6 +1,5 @@
 package com.clmb.auth.tokens;
 
-import com.clmb.auth.account.User;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -11,6 +10,7 @@ import org.springframework.stereotype.Component;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.UUID;
 
 @Component
 public class AccessTokenIssuer {
@@ -23,13 +23,13 @@ public class AccessTokenIssuer {
         this.jwtEncoder = jwtEncoder;
     }
 
-    public Jwt issue(User user, Instant now) {
+    public Jwt issue(UUID userId, String username, Instant now) {
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer(ISSUER)
-                .subject(user.getId().toString())
+                .subject(userId.toString())
                 .issuedAt(now)
                 .expiresAt(now.plus(TOKEN_TTL))
-                .claim("preferred_username", user.getUsername())
+                .claim("preferred_username", username)
                 .build();
         return jwtEncoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims));
     }

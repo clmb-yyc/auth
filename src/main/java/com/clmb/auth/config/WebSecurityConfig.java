@@ -1,6 +1,7 @@
 package com.clmb.auth.config;
 
 import com.clmb.auth.account.UserRepo;
+import com.clmb.auth.authentication.LoginPrincipal;
 import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -12,7 +13,6 @@ import org.springframework.security.authentication.dao.DaoAuthenticationProvider
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -25,7 +25,6 @@ import org.springframework.security.web.SecurityFilterChain;
 
 import javax.crypto.spec.SecretKeySpec;
 import java.util.Base64;
-import java.util.List;
 import java.util.Map;
 
 @Configuration
@@ -42,10 +41,7 @@ public class WebSecurityConfig {
             if (account == null) {
                 throw new UsernameNotFoundException("User not found");
             }
-            return User.withUsername(account.getUsername())
-                    .password(account.getPasswordHash())
-                    .authorities(List.of())
-                    .build();
+            return new LoginPrincipal(account);
         };
     }
 

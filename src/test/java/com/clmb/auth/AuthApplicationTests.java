@@ -3,6 +3,7 @@ package com.clmb.auth;
 import com.clmb.auth.account.User;
 import com.clmb.auth.account.UserRepo;
 import com.clmb.auth.refresh.RefreshRequest;
+import com.zaxxer.hikari.HikariDataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,8 +18,10 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -34,6 +37,10 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -52,7 +59,8 @@ class AuthApplicationTests {
     @Autowired JsonMapper json;
     @Autowired JdbcTemplate database;
     @Autowired UserRepo users;
-    @Autowired PasswordEncoder passwords;
+    @Autowired HikariDataSource pool;
+    @MockitoSpyBean PasswordEncoder passwords;
     @Value("${auth.jwt.secret}") String signingSecret;
 
     @BeforeEach
@@ -93,6 +101,39 @@ class AuthApplicationTests {
         assertThat(storedHash).matches("[0-9a-f]{64}").isNotEqualTo(tokens.get("refreshToken").asString());
         assertThat(database.queryForObject("SELECT last_login_at FROM users WHERE id = ?", Timestamp.class, user.getId()))
                 .isNotNull();
+    }
+
+    @Test
+    void passwordVerificationRunsAfterReturningTheDatabaseConnection() throws Exception {
+        send("/signup", CREDENTIALS).andExpect(status().isCreated());
+
+        doAnswer(invocation -> {
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+            assertThat(pool.getHikariPoolMXBean().getActiveConnections()).isZero();
+            return invocation.callRealMethod();
+        }).when(passwords).matches(eq("password123"), anyString());
+
+        login();
+
+        verify(passwords).matches(eq("password123"), anyString());
+    }
+
+    @Test
+    void loginRejectsAPasswordChangedDuringVerification() throws Exception {
+        send("/signup", CREDENTIALS).andExpect(status().isCreated());
+        String replacementHash = passwords.encode("new-password123");
+        doAnswer(invocation -> {
+            Object matches = invocation.callRealMethod();
+            database.update("""
+                    UPDATE users SET password_hash = ?, password_changed_at = ? WHERE username = ?
+                    """, replacementHash, Timestamp.from(Instant.now().plusSeconds(1)), "climber");
+            return matches;
+        }).when(passwords).matches(eq("password123"), anyString());
+
+        send("/login", CREDENTIALS).andExpect(status().isUnauthorized());
+
+        assertThat(database.queryForObject("SELECT COUNT(*) FROM refresh_tokens", Integer.class)).isZero();
+        assertThat(database.queryForObject("SELECT last_login_at FROM users", Timestamp.class)).isNull();
     }
 
     @Test

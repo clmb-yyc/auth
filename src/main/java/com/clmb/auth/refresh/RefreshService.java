@@ -4,6 +4,7 @@ import com.clmb.auth.account.User;
 import com.clmb.auth.account.UserRepo;
 import com.clmb.auth.tokens.AccessTokenIssuer;
 import com.clmb.auth.tokens.TokenResponse;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,6 +17,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.UUID;
 
 @Service
 public class RefreshService {
@@ -33,8 +35,12 @@ public class RefreshService {
     }
 
     @Transactional
-    public TokenResponse startSession(User user) {
-        return issueTokens(user);
+    public TokenResponse startSession(UUID userId, String username, Instant passwordChangedAt) {
+        // Check the verified account is still enabled and its credential version still matches.
+        if (users.recordVerifiedLogin(userId, passwordChangedAt, Instant.now()) != 1) {
+            throw new BadCredentialsException("Invalid credentials");
+        }
+        return issueTokens(users.getReferenceById(userId), userId, username);
     }
 
     @Transactional
@@ -54,12 +60,12 @@ public class RefreshService {
 
         // The lock, deletion, and new token are part of one transaction.
         refreshTokens.delete(stored);
-        return issueTokens(user);
+        return issueTokens(user, user.getId(), user.getUsername());
     }
 
-    private TokenResponse issueTokens(User user) {
+    private TokenResponse issueTokens(User user, UUID userId, String username) {
         Instant now = Instant.now();
-        Jwt accessToken = accessTokens.issue(user, now);
+        Jwt accessToken = accessTokens.issue(userId, username, now);
         byte[] randomBytes = new byte[32];
         random.nextBytes(randomBytes);
         String refreshToken = Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes);

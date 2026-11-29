@@ -6,15 +6,11 @@ import com.clmb.auth.refresh.RefreshService;
 import com.clmb.auth.tokens.TokenResponse;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
-import java.time.Instant;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -63,20 +59,16 @@ public class AuthService {
         }
     }
 
-    @Transactional
     public TokenResponse login(String username, String password) {
         if (username == null || username.isBlank() || !validPassword(password)) {
             throw new InvalidInputException("Please check your username and password and try again.");
         }
 
-        Authentication authentication = authenticationManager.authenticate(
+        // The repository's read transaction ends before the provider runs BCrypt.
+        var authentication = authenticationManager.authenticate(
                 UsernamePasswordAuthenticationToken.unauthenticated(username, password));
-        User user = users.findByUsername(authentication.getName());
-        if (user == null || user.isDisabled()) {
-            throw new BadCredentialsException("Invalid credentials");
-        }
-        user.recordLogin(Instant.now());
-        return sessions.startSession(user);
+        var principal = (LoginPrincipal) authentication.getPrincipal();
+        return sessions.startSession(principal.userId(), principal.getUsername(), principal.passwordChangedAt());
     }
 
     private String optionalText(String value, int maxLength) {
