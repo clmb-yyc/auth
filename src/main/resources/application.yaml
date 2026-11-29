@@ -27,3 +27,4 @@ auth:
       enabled: "${AUTH_METRICS_LOGGING_ENABLED:false}"
   jwt:
     secret: "${AUTH_JWT_SECRET}"
+    access-token-ttl: "${AUTH_ACCESS_TOKEN_TTL:15m}"

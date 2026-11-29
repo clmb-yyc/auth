@@ -24,7 +24,8 @@ Send request bodies as JSON. Login and refresh return a token pair and set `Cach
 
 - Usernames contain 3–64 ASCII letters, digits, periods, underscores, or hyphens. Signup passwords must be at least 8 characters and at most 72 UTF-8 bytes.
 - Auth trims optional names and email and stores email in lowercase when supplied.
-- A token pair returns `accessToken`, `tokenType` (`Bearer`), `expiresIn` (900 seconds), `refreshToken`, and `refreshExpiresIn` (604800 seconds).
+- A token pair returns `accessToken`, `tokenType` (`Bearer`), `expiresIn` (900 seconds by default), `refreshToken`, and `refreshExpiresIn` (604800 seconds).
+- Set `AUTH_ACCESS_TOKEN_TTL` to override the lifetime of newly issued access tokens. The default is `15m`, and the supported range is 15 minutes to 2 hours.
 - The access token is a signed JWT issued by `clmb-auth`. Its subject is the user's UUID, and `preferred_username` contains their username. Send it to Atelier as `Authorization: Bearer <accessToken>`.
 
 ### Error responses
