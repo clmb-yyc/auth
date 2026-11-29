@@ -5,12 +5,17 @@ spring:
     url: "${AUTH_DB_URL:jdbc:postgresql://localhost:5433/auth}"
     username: "${AUTH_DB_USER:postgres}"
     password: "${AUTH_DB_PASSWORD}"
+    hikari:
+      maximum-pool-size: 20
   jpa:
     open-in-view: false
     hibernate:
       ddl-auto: validate
 server:
   port: "${AUTH_PORT:8081}"
+  tomcat:
+    threads:
+      max: 250
 auth:
   jwt:
     secret: "${AUTH_JWT_SECRET}"
